@@ -560,6 +560,35 @@ async def test_get_pr_with_no_checks_or_reviews_says_so():
 
 
 @pytest.mark.asyncio
+async def test_get_pr_retries_without_status_check_rollup_when_unreadable():
+    err = (
+        "GraphQL: Resource not accessible by integration "
+        "(repository.pullRequest.statusCheckRollup.checkSuite.workflowRun)"
+    )
+    mock = AsyncMock(side_effect=[(1, "", err), (0, _PR_JSON, "")])
+    with patch("ghplugin.read_tools.run_gh", mock):
+        out = await _get_pr_tool().ainvoke({"repo": "owner/name", "number": 38})
+    assert mock.await_count == 2
+    first = mock.await_args_list[0].args[0]
+    assert "statusCheckRollup" in first[first.index("--json") + 1]
+    retry_fields = mock.await_args_list[1].args[0][mock.await_args_list[1].args[0].index("--json") + 1]
+    assert "statusCheckRollup" not in retry_fields
+    assert "reviews" in retry_fields and "mergeStateStatus" in retry_fields
+    assert "checks: unreadable with this token" in out
+    assert "PR #38 [OPEN] feat: fix the ephemeral label" in out
+    assert "review decision:" in out and "files: view.py" in out
+
+
+@pytest.mark.asyncio
+async def test_get_pr_does_not_retry_an_unrelated_error():
+    mock = AsyncMock(return_value=(1, "", "HTTP 401: Bad credentials"))
+    with patch("ghplugin.read_tools.run_gh", mock):
+        out = await _get_pr_tool().ainvoke({"repo": "owner/name", "number": 38})
+    assert mock.await_count == 1
+    assert out.startswith("Error")
+
+
+@pytest.mark.asyncio
 async def test_get_pr_output_is_bounded():
     """Oversized metadata must not hide the body truncation marker."""
     from ghplugin.read_tools import _MAX_PR_CHARS
