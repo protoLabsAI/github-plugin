@@ -317,18 +317,18 @@ def get_read_tools(default_repo="", repos=None, registry=None) -> list:
         repo = resolve_repo(repo, default_repo) or ""
         if err := bad_repo(repo):
             return err
-        rc, out, serr = await run_gh(
-            [
-                "pr",
-                "view",
-                str(number),
-                "--repo",
-                repo,
-                "--json",
-                "number,title,state,isDraft,author,body,additions,deletions,files,url,headRefName,baseRefName,"
-                "reviewDecision,mergeable,mergeStateStatus,statusCheckRollup,reviews,latestReviews,headRefOid,mergeCommit",
-            ]
+        fields = (
+            "number,title,state,isDraft,author,body,additions,deletions,files,url,headRefName,baseRefName,"
+            "reviewDecision,mergeable,mergeStateStatus,statusCheckRollup,reviews,latestReviews,headRefOid,mergeCommit"
         )
+        rc, out, serr = await run_gh(["pr", "view", str(number), "--repo", repo, "--json", fields])
+        checks_unreadable = False
+        if rc != 0 and "statusCheckRollup" in serr:
+            # A GitHub App token without workflow-run access makes `gh pr view` fail on the
+            # whole JSON request. Retry without the field so the rest of the PR survives.
+            fields = fields.replace(",statusCheckRollup", "")
+            rc, out, serr = await run_gh(["pr", "view", str(number), "--repo", repo, "--json", fields])
+            checks_unreadable = True
         if gh_err := check_gh_error(rc, serr, repo=repo):
             return gh_err
         d, perr = parse_json(out, dict)
@@ -336,7 +336,7 @@ def get_read_tools(default_repo="", repos=None, registry=None) -> list:
             return perr
         files = ", ".join(str(f.get("path", "?")) for f in dicts(d.get("files"))[:20])
         draft = " (DRAFT)" if d.get("isDraft") else ""
-        checks = _summarize_checks(d.get("statusCheckRollup"))
+        checks = "unreadable with this token" if checks_unreadable else _summarize_checks(d.get("statusCheckRollup"))
         reviews = dicts(d.get("reviews"))
         # `latestReviews` = ONE review per reviewer, their most recent — the set that
         # actually decides reviewDecision, so a dozen bot COMMENTED reviews can never
