@@ -75,7 +75,8 @@ github:
 **Auth**: a non-empty `github.token` secret (Settings ▸ GitHub — a personal access token
 with `repo` scope) is injected into every `gh` run and wins. Otherwise the environment is
 passed through untouched and `gh`'s own precedence applies: `GH_TOKEN` > `GITHUB_TOKEN` >
-the `gh auth login` keyring. Public-repo reads need none at low volume. When auth fails,
+the `gh auth login` keyring. `gh` must be signed in or have a token even for public repos; without one,
+every call returns "not authenticated". When auth fails,
 the error says which of those was rejected and what to do about it.
 `gh` is found on PATH or in the usual install dirs (`/opt/homebrew/bin`, `/usr/local/bin`,
 `~/.local/bin`, `/usr/bin`) — a desktop build launched without a shell PATH still works.
