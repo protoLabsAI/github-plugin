@@ -84,7 +84,7 @@ public_paths:
 
 # Auth: a non-empty `token` secret (Settings ▸ GitHub) is injected and wins; otherwise
 # the env passes through and gh's own precedence applies (GH_TOKEN > GITHUB_TOKEN >
-# the `gh auth login` keyring). Nothing is needed for public-repo reads at low volume. `GET /api/plugins/github/status` + the
+# the `gh auth login` keyring). `gh` needs a login or token even for public repos. `GET /api/plugins/github/status` + the
 # `github_status` tool report which applies; the views show a setup card when none does.
 
 # Declarative transparency (shown in the console; not yet enforced).
